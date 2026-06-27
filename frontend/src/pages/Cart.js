@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import Toast from '../components/Toast';
+import { apiUrl } from '../api';
 
 export default function Cart() {
   const { cart, updateQty, removeFromCart, clearCart, total } = useCart();
@@ -26,7 +27,7 @@ export default function Cart() {
     if (Object.keys(e).length) { setErrors(e); return; }
     setLoading(true);
     try {
-      const res = await fetch('/api/orders', {
+      const res = await fetch(apiUrl('/api/orders'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

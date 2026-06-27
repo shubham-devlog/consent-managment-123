@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import Toast from '../components/Toast';
+import { apiUrl } from '../api';
 
 export default function Home() {
   const [products, setProducts] = useState([]);
@@ -9,7 +10,7 @@ export default function Home() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    fetch('/api/products')
+    fetch(apiUrl('/api/products'))
       .then(r => r.json())
       .then(data => setProducts(Array.isArray(data) ? data.slice(0, 4) : []))
       .catch(() => {});

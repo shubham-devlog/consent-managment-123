@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ProductCard from '../components/ProductCard';
 import Toast from '../components/Toast';
+import { apiUrl } from '../api';
 
 export default function Products() {
   const [products, setProducts] = useState([]);
@@ -8,7 +9,7 @@ export default function Products() {
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    fetch('/api/products')
+    fetch(apiUrl('/api/products'))
       .then(r => r.json())
       .then(data => { setProducts(Array.isArray(data) ? data : []); setLoading(false); })
       .catch(() => setLoading(false));

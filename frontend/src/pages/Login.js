@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { apiUrl } from '../api';
 
 export default function Login() {
   const [isLogin, setIsLogin] = useState(true);
@@ -16,7 +17,7 @@ export default function Login() {
     if (!isLogin && !form.name) { setError('Name is required'); return; }
     setLoading(true);
     try {
-      const res = await fetch(`/api/auth/${isLogin ? 'login' : 'register'}`, {
+      const res = await fetch(apiUrl(`/api/auth/${isLogin ? 'login' : 'register'}`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
