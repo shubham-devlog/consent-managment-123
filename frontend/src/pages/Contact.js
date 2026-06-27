@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Toast from '../components/Toast';
+import { apiUrl } from '../api';
 
 export default function Contact() {
   const [form, setForm] = useState({ name: '', email: '', message: '' });
@@ -10,8 +11,19 @@ export default function Contact() {
       setToast('Please fill in all fields.');
       return;
     }
-    setToast('Message sent! We\'ll get back to you soon.');
-    setForm({ name: '', email: '', message: '' });
+    // send to backend
+    fetch(apiUrl('/api/contact'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(form),
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.message) setToast(data.message);
+        else setToast('Message sent! We\'ll get back to you soon.');
+        setForm({ name: '', email: '', message: '' });
+      })
+      .catch(() => setToast('Network error. Please try again.'));
   };
 
   return (
