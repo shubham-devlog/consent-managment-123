@@ -13,6 +13,7 @@ app.use('/api/products', require('./routes/products'));
 app.use('/api/orders', require('./routes/orders'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/contact', require('./routes/contact'));
+app.use('/api/privacy-center', require('./routes/privacyCenter'));
 
 // Health check
 app.get('/', (req, res) => res.json({ status: 'AquaStore API running' }));
