@@ -58,6 +58,9 @@ nav {
   transition: all 0.15s;
 }
 .nav-links a:hover, .nav-links a.active { background: var(--water-light); color: var(--water-dark); }
+.nav-links .account-link { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; }
+.account-avatar, .profile-avatar, .profile-card-avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 700; color: var(--water-dark); background: var(--water-light); }
+.account-avatar { width: 30px; height: 30px; font-size: 0.82rem; }
 .cart-badge {
   background: var(--water);
   color: white;
@@ -326,7 +329,42 @@ nav {
 .success-screen .icon { font-size: 4rem; }
 .success-screen h2 { font-family: 'Playfair Display', serif; font-size: 2rem; margin: 16px 0 8px; }
 
+/* Profile */
+.profile-page { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 32px; align-items: start; }
+.profile-sidebar, .profile-card, .profile-empty { background: white; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.profile-sidebar { padding: 22px 16px; }
+.profile-user-summary { display: flex; align-items: center; gap: 12px; padding: 0 8px 20px; border-bottom: 1px solid var(--border); }
+.profile-avatar { width: 48px; height: 48px; font-size: 1.2rem; flex: 0 0 auto; }
+.profile-user-summary strong, .profile-user-summary span { display: block; }
+.profile-user-summary strong { font-size: 0.95rem; }
+.profile-user-summary span { font-size: 0.77rem; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; max-width: 175px; }
+.profile-menu { padding-top: 18px; }
+.profile-menu p, .eyebrow { color: var(--ink-soft); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; }
+.profile-menu p { padding: 0 10px 8px; }
+.profile-menu button { width: 100%; border: 0; background: transparent; padding: 10px; border-radius: 8px; text-align: left; cursor: pointer; color: var(--ink-soft); font: inherit; font-size: 0.9rem; display: flex; align-items: center; gap: 10px; }
+.profile-menu button:hover, .profile-menu button.active { background: var(--water-light); color: var(--water-dark); font-weight: 600; }
+.profile-heading { display: flex; justify-content: space-between; gap: 20px; align-items: center; margin-bottom: 22px; }
+.profile-heading h1, .profile-empty h1 { font-family: 'Playfair Display', serif; font-size: 2rem; line-height: 1.25; }
+.profile-heading > div > p:last-child { color: var(--ink-soft); font-size: 0.92rem; margin-top: 4px; }
+.profile-card { padding: 42px; display: flex; align-items: center; gap: 38px; min-height: 250px; }
+.profile-card-avatar { width: 116px; height: 116px; font-size: 3rem; flex: 0 0 auto; }
+.profile-details { width: 100%; max-width: 520px; }
+.profile-details div { display: grid; grid-template-columns: 135px 1fr; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.profile-details div:last-child { border-bottom: 0; }
+.profile-details dt { color: var(--ink-soft); }
+.profile-details dd { font-weight: 600; overflow-wrap: anywhere; }
+.profile-empty { padding: 42px; min-height: 250px; }
+.profile-empty p { color: var(--ink-soft); margin-top: 8px; }
+
 @media (max-width: 640px) {
+  .nav-inner { padding: 0 14px; }
+  .nav-links { gap: 2px; }
+  .nav-links > a:not(.cart-badge):not(.account-link), .nav-links .btn { display: none; }
+  .profile-page { grid-template-columns: 1fr; padding-top: 24px; gap: 20px; }
+  .profile-card { padding: 24px; gap: 22px; align-items: flex-start; }
+  .profile-card-avatar { width: 68px; height: 68px; font-size: 1.8rem; }
+  .profile-details div { grid-template-columns: 1fr; gap: 1px; }
+  .profile-heading h1, .profile-empty h1 { font-size: 1.65rem; }
   .contact-grid { grid-template-columns: 1fr; }
   .cart-table thead { display: none; }
   .cart-table td { display: block; padding: 8px 0; }

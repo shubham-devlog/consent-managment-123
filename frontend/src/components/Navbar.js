@@ -20,7 +20,10 @@ export default function Navbar() {
           <NavLink to="/contact">Contact</NavLink>
           {user ? (
             <>
-              <span style={{ fontSize: '0.85rem', color: 'var(--ink-soft)', padding: '0 4px' }}>Hi, {user.name.split(' ')[0]}</span>
+              <NavLink to="/profile" className="account-link" aria-label="Open your profile">
+                <span className="account-avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
+                <span>Hi, {user.name.split(' ')[0]}</span>
+              </NavLink>
               <button onClick={handleLogout} className="btn btn-outline btn-sm">Logout</button>
             </>
           ) : (
