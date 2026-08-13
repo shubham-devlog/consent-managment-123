@@ -144,6 +144,17 @@ export default function Cart() {
               <textarea rows={3} value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} placeholder="House no., street, city, pincode" />
               {errors.address && <div className="error">{errors.address}</div>}
             </div>
+            <div className="form-group">
+              <input
+                type="checkbox"
+                id="deliveryDetail"
+                da-trigger="382ea23d-5b91-4c8f-8431-9990cbd112b0"
+              />
+              <label htmlFor="deliveryDetail">
+                I consent to the collection and processing of my Full Name, mobile and address
+                for creating and managing my account.
+              </label>
+            </div>
             <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
               <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => setShowModal(false)}>Cancel</button>
               <button className="btn btn-primary" style={{ flex: 1 }} onClick={handleOrder} disabled={loading}>

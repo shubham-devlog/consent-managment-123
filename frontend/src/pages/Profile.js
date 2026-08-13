@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 const menuItems = [
   { id: 'profile', icon: '👤', label: 'Profile Details' },
   { id: 'orders', icon: '🛍️', label: 'My Orders' },
+  { id: 'consent', icon: '📋', label: 'Consent Preferences' },
   { id: 'address', icon: '📍', label: 'Addresses' },
 ];
 
