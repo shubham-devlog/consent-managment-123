@@ -54,6 +54,17 @@ export default function Login() {
         </div>
 
         {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
+        <div className="form-group">
+          <input
+            type="checkbox"
+            id="signupConsent"
+            da-trigger="baac1a7f-c830-4e9d-bb36-97f45025f350"
+          />
+          <label htmlFor="signupConsent">
+            I consent to the collection and processing of my Full Name and Email Address
+            for creating and managing my account.
+          </label>
+        </div>
 
         <button className="btn btn-primary btn-full" onClick={handleSubmit} disabled={loading}>
           {loading ? '…' : isLogin ? 'Sign In' : 'Create Account'}
