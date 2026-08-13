@@ -129,30 +129,50 @@ export default function Cart() {
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
             <h2>Delivery Details</h2>
+
             <div className="form-group">
               <label>Full Name</label>
-              <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Your name" />
+              <input
+                value={form.name}
+                onChange={e => setForm({ ...form, name: e.target.value })}
+                placeholder="Your name"
+              />
               {errors.name && <div className="error">{errors.name}</div>}
             </div>
+
             <div className="form-group">
               <label>Phone Number</label>
-              <input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="10-digit mobile number" maxLength={10} />
+              <input
+                value={form.phone}
+                onChange={e => setForm({ ...form, phone: e.target.value })}
+                placeholder="10-digit mobile number"
+                maxLength={10}
+              />
               {errors.phone && <div className="error">{errors.phone}</div>}
             </div>
+
             <div className="form-group">
               <label>Delivery Address</label>
-              <textarea rows={3} value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} placeholder="House no., street, city, pincode" />
+              <textarea
+                rows={3}
+                value={form.address}
+                onChange={e => setForm({ ...form, address: e.target.value })}
+                placeholder="House no., street, city, pincode"
+              />
               {errors.address && <div className="error">{errors.address}</div>}
             </div>
+
             <div className="form-group">
               <input
                 type="checkbox"
                 id="deliveryDetail"
                 da-trigger="382ea23d-5b91-4c8f-8431-9990cbd112b0"
               />
+
               <label htmlFor="deliveryDetail">
-                I consent to the collection and processing of my Full Name, mobile and address
-                for creating and managing my account.
+                I consent to the collection and processing of my Full Name,
+                Phone Number, and Delivery Address for fulfilling and managing
+                my delivery request.
               </label>
             </div>
             <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
