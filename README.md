@@ -128,6 +128,20 @@ POST   /api/auth/login        → Login
 
 ---
 
+## Digital Anumati webhooks
+
+Register `https://YOUR-BACKEND/api/webhooks/digital-anumati` in Digital Anumati.
+The endpoint accepts `consent.created`, `consent.withdrawn`,
+`consent.expiry.reminder`, `consent.expired`, `consent.granted`, and
+`data.deleted`. Every DA `dispatchId` is stored once, making retries idempotent.
+
+Copy `backend/.env.example` to `backend/.env` and set `DA_WEBHOOK_SECRET` only
+if the same shared secret/header is configured in DA. Set
+`DA_SERVER_API_BASE_URL` (and, if required, `DA_SERVER_API_TOKEN`) to enable the
+required `consent.created` lookup at `GET /api/v1/server/consent/:referenceId`.
+The supplied public consent-config URL is not a server API URL, so it cannot be
+used for that lookup.
+
 ## Features
 
 - ✅ Product listing with image, name, capacity, price
