@@ -57,11 +57,11 @@ export default function Login() {
         </button>
 
         {/* <!-- Works on any tag --> */}
-        <a href="/download" da-trigger="b8a1da40-1a39-41d2-82a3-88d3275b14a1">
+        {/* <a href="/download" da-trigger="b8a1da40-1a39-41d2-82a3-88d3275b14a1">
           Download the whitepaper
-        </a>
+        </a> */}
 
-        {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
+        {/* {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>} */}
         <div className="form-group">
           <input
             type="checkbox"
