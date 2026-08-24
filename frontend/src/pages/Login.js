@@ -52,16 +52,16 @@ export default function Login() {
           <input type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} placeholder="••••••••"
             onKeyDown={e => e.key === 'Enter' && handleSubmit()} />
         </div>
-        <button da-trigger="b8a1da40-1a39-41d2-82a3-88d3275b14a1">
+        {/* <button da-trigger="b8a1da40-1a39-41d2-82a3-88d3275b14a1">
           Submit
-        </button>
+        </button> */}
 
         {/* <!-- Works on any tag --> */}
         {/* <a href="/download" da-trigger="b8a1da40-1a39-41d2-82a3-88d3275b14a1">
           Download the whitepaper
         </a> */}
 
-        {/* {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>} */}
+        {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
         <div className="form-group">
           <input
             type="checkbox"
