@@ -66,11 +66,10 @@ export default function Login() {
           <input
             type="checkbox"
             id="signupConsent"
-            da-trigger="baac1a7f-c830-4e9d-bb36-97f45025f350"
+            da-trigger="we_are_taking_your_email_and_name"
           />
           <label htmlFor="signupConsent">
-            I consent to the collection and processing of my Full Name and Email Address
-            for creating and managing my account.
+            We are taking your email and name to create an account for you. By signing up, you agree to our <a href="/privacy-policy" target="_blank">Privacy Policy</a> and <a href="/terms-of-service" target="_blank">Terms of Service</a>.
           </label>
         </div>
 
