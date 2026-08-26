@@ -62,16 +62,29 @@ export default function Login() {
         </a> */}
 
         {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
-        <div className="form-group">
-          <input
-            type="checkbox"
-            id="signupConsent"
-            da-trigger="we_are_taking_your_email_and_name"
-          />
-          <label htmlFor="signupConsent">
-            We are taking your email and name to create an account for you. By signing up, you agree to our <a href="/privacy-policy" target="_blank">Privacy Policy</a> and <a href="/terms-of-service" target="_blank">Terms of Service</a>.
-          </label>
-        </div>
+        {isLogin ? (
+          <div className="form-group">
+            <input
+              type="checkbox"
+              id="loginConsent"
+              da-trigger="login_consent"
+            />
+            <label htmlFor="loginConsent">
+              I agree to the collection and processing of my email address to sign in to my account.
+            </label>
+          </div>
+        ) : (
+          <div className="form-group">
+            <input
+              type="checkbox"
+              id="signupConsent"
+              da-trigger="signup_consent"
+            />
+            <label htmlFor="signupConsent">
+              We are taking your email and name to create an account for you. By signing up, you agree to our <a href="/privacy-policy" target="_blank">Privacy Policy</a> and <a href="/terms-of-service" target="_blank">Terms of Service</a>.
+            </label>
+          </div>
+        )}
 
         <button className="btn btn-primary btn-full" onClick={handleSubmit} disabled={loading}>
           {loading ? '…' : isLogin ? 'Sign In' : 'Create Account'}
