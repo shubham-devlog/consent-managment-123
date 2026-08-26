@@ -66,10 +66,9 @@ export default function Login() {
           <div className="form-group">
             <input
               type="checkbox"
-              id="loginConsent"
               da-trigger="we_are_taking_your_email"
             />
-            <label htmlFor="loginConsent">
+            <label >
               I agree to the collection and processing of my email address to sign in to my account.
             </label>
           </div>
@@ -77,10 +76,9 @@ export default function Login() {
           <div className="form-group">
             <input
               type="checkbox"
-              id="signupConsent"
               da-trigger="we_are_taking_your_email_and_name"
             />
-            <label htmlFor="signupConsent">
+            <label >
               We are taking your email and name to create an account for you. By signing up, you agree to our <a href="/privacy-policy" target="_blank">Privacy Policy</a> and <a href="/terms-of-service" target="_blank">Terms of Service</a>.
             </label>
           </div>
