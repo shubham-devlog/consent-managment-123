@@ -6,6 +6,7 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   password: { type: String, required: true },
   role: { type: String, default: 'user', enum: ['user', 'admin'] },
+  transactionId: { type: String }, // latest verified Digital Anumati consent
 }, { timestamps: true });
 
 userSchema.pre('save', async function (next) {

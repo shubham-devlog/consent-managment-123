@@ -15,6 +15,8 @@ export default function Login() {
 
   const handleSubmit = async (event, mode) => {
     event.preventDefault();
+    // Hidden input added to this form by the Digital Anumati SDK after consent.
+    const transactionId = event.currentTarget.querySelector('input[name="da-transaction-id"]')?.value;
     setError('');
 
     if (!form.email || !form.password) {
@@ -31,7 +33,7 @@ export default function Login() {
       const res = await fetch(apiUrl(`/api/auth/${mode}`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, transactionId }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -55,7 +57,7 @@ export default function Login() {
     <div className="auth-wrap">
       <div className="auth-card">
         {isLogin ? (
-          <form onSubmit={event => handleSubmit(event, 'login')}>
+          <form key="login" onSubmit={event => handleSubmit(event, 'login')}>
             <h1>Welcome back</h1>
             <p>Sign in to your AquaStore account.</p>
 
@@ -79,7 +81,7 @@ export default function Login() {
             </div>
           </form>
         ) : (
-          <form onSubmit={event => handleSubmit(event, 'register')}>
+          <form key="register" onSubmit={event => handleSubmit(event, 'register')}>
             <h1>Create account</h1>
             <p>Join AquaStore and start shopping.</p>
 

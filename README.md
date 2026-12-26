@@ -142,6 +142,13 @@ required `consent.created` lookup at `GET /api/v1/server/consent/:referenceId`.
 The supplied public consent-config URL is not a server API URL, so it cannot be
 used for that lookup.
 
+## Digital Anumati consent check
+
+Login and register verify consent on the server. Set `DA_API_KEY` and
+`DA_LOGIN_PURPOSE_ID` in the backend environment; `DA_BASE_URL` defaults to UAT.
+Without them, login and register return 503. Never put the key in React code.
+Run the tests with `npm test` in `backend`.
+
 ## Features
 
 - ✅ Product listing with image, name, capacity, price
