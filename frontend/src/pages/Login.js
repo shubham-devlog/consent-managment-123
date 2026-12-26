@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { apiUrl } from '../api';
+import { useConsentTransaction } from '../hooks/useConsentTransaction';
 
 export default function Login() {
   const [isLogin, setIsLogin] = useState(true);
@@ -10,13 +11,13 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const { getTransactionId, markSubmitted } = useConsentTransaction(isLogin ? 'login' : 'register');
 
   const updateField = (field, value) => setForm({ ...form, [field]: value });
 
   const handleSubmit = async (event, mode) => {
     event.preventDefault();
-    // Hidden input added to this form by the Digital Anumati SDK after consent.
-    const transactionId = event.currentTarget.querySelector('input[name="da-transaction-id"]')?.value;
+    const transactionId = getTransactionId(event.currentTarget);
     setError('');
 
     if (!form.email || !form.password) {
@@ -37,6 +38,7 @@ export default function Login() {
       });
       const data = await res.json();
       if (res.ok) {
+        markSubmitted(transactionId);
         login(data);
         navigate('/');
       } else {
