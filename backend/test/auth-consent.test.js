@@ -5,7 +5,15 @@ const http = require('node:http');
 const express = require('express');
 const bcrypt = require('bcryptjs');
 
-let da, app, base, User, calls, daReply, saved, created, existing;
+let da, app, base, User, calls, verifyReply, checkReply, saved, created, existing;
+const VERIFY = '/api/v1/server/transaction/verify';
+const CHECK = '/api/v1/sdk/server/consent/verify/check';
+const ok = (data) => ({ status: 200, body: { data } });
+const NO_CONSENT = ok({ results: [{ valid: false }] });
+const MAPPED = { status: 400, body: { success: false, message: 'Transaction already mapped' } };
+const NOT_FOUND = { status: 404, body: { success: false, message: 'Transaction not found', errors: [] } };
+const MESSAGE = 'Please tick the box and accept the consent notice to continue';
+const paths = () => calls.map((c) => c.path);
 const listen = (handler) => new Promise((resolve) => {
   const server = http.createServer(handler).listen(0, '127.0.0.1', () => resolve(server));
 });
@@ -17,11 +25,14 @@ before(async () => {
     req.on('data', (chunk) => { raw += chunk; });
     req.on('end', () => {
       calls.push({ path: req.url, key: req.headers['x-api-key'], body: JSON.parse(raw) });
-      res.writeHead(daReply.status, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(daReply.body));
+      const reply = req.url === VERIFY ? verifyReply : checkReply;
+      if (reply.hang === 'headers') return;
+      res.writeHead(reply.status, { 'Content-Type': 'application/json' });
+      if (reply.hang === 'body') { res.write('{'); return; }
+      res.end(JSON.stringify(reply.body));
     });
   });
-  process.env.DA_BASE_URL = url(da);
+  process.env.DA_SERVER_API_BASE_URL = url(da);
   User = require('../models/User');
   User.findOne = async () => existing;
   User.create = async (data) => { created = data; return new User(data); };
@@ -30,12 +41,15 @@ before(async () => {
   app = await listen(api);
   base = url(app);
 });
-after(() => { da.close(); app.close(); });
+after(() => { da.closeAllConnections(); da.close(); app.close(); });
 beforeEach(() => {
+  delete process.env.DA_WEBHOOK_SECRET; // login and register must not need it
   process.env.DA_API_KEY = 'test-key';
-  process.env.DA_LOGIN_PURPOSE_ID = 'purpose-1';
+  process.env.DA_LOGIN_PURPOSE_ID = 'purpose-login';
   calls = []; saved = undefined; created = undefined;
-  daReply = { status: 200, body: { data: { valid: true } } };
+  process.env.DA_REGISTER_PURPOSE_ID = 'purpose-register';
+  verifyReply = ok({ valid: true });
+  checkReply = ok({ results: [{ valid: true }] });
   existing = new User({ name: 'Test', email: 'test@example.com', password: bcrypt.hashSync('pw', 4) });
 });
 
@@ -51,60 +65,128 @@ const register = (extra) => {
   return post('/register', { name: 'Test', email: 'test@example.com', password: 'pw', ...extra });
 };
 
-test('login verifies and saves a new transaction', async () => {
-  const r = await login({ transactionId: 'tx1' });
+const denied = (r, status) => {
+  assert.equal(r.status, status);
+  assert.equal(r.body.token, undefined);
+  assert.equal(created, undefined);
+  assert.equal(saved, undefined);
+  if (status === 403) assert.equal(r.body.message, MESSAGE);
+};
+
+test('register with valid consent creates the user and saves the transaction', async () => {
+  const r = await register({ transactionId: 'tx1' });
+  assert.equal(r.status, 201);
+  assert.ok(r.body.token);
+  assert.equal(created.transactionId, 'tx1');
+  assert.deepEqual(calls, [
+    { path: VERIFY, key: 'test-key', body: { transactionId: 'tx1', referenceId: 'test@example.com', referenceIdFlag: 'email', referenceInfo: { email: 'test@example.com', name: 'Test' } } },
+    { path: CHECK, key: 'test-key', body: { checks: [{ referenceId: 'test@example.com', purposeId: 'purpose-register' }] } },
+  ]);
+});
+test('register without a usable transactionId: 403', async () => {
+  for (const transactionId of [undefined, '', { $ne: null }]) denied(await register({ transactionId }), 403);
+  assert.equal(calls.length, 0);
+});
+test('register with an invalid, already mapped or unknown transaction: 403', async () => {
+  for (const reply of [ok({ valid: false }), MAPPED, NOT_FOUND]) {
+    verifyReply = reply;
+    denied(await register({ transactionId: 'tx1' }), 403);
+  }
+  assert.deepEqual(paths(), [VERIFY, VERIFY, VERIFY]);
+});
+test('register with the purpose unticked: 403', async () => {
+  checkReply = NO_CONSENT;
+  denied(await register({ transactionId: 'tx1' }), 403);
+});
+test('register with a taken email or bad fields: 400, DA not called', async () => {
+  assert.equal((await post('/register', { name: 'T', email: 'test@example.com', password: 'pw', transactionId: 'tx1' })).status, 400);
+  assert.equal((await register({ email: { $ne: null }, transactionId: 'tx1' })).status, 400);
+  assert.equal(calls.length, 0);
+});
+test('login with new valid consent uses the database email', async () => {
+  const r = await login({ email: 'TYPED@example.com', transactionId: 'tx1' });
   assert.equal(r.status, 200);
   assert.ok(r.body.token);
   assert.equal(saved, 'tx1');
-  assert.deepEqual(calls, [{
-    path: '/api/v1/server/transaction/verify', key: 'test-key',
-    body: { transactionId: 'tx1', referenceId: 'test@example.com', referenceIdFlag: 'email', referenceInfo: { email: 'test@example.com', name: 'Test' } },
-  }]);
+  assert.deepEqual(paths(), [VERIFY, CHECK]);
+  assert.equal(calls[0].body.referenceId, 'test@example.com');
+  assert.deepEqual(calls[1].body, { checks: [{ referenceId: 'test@example.com', purposeId: 'purpose-login' }] });
 });
-test('login rejects an invalid transaction', async () => {
-  daReply.body = { data: { valid: false } };
-  const r = await login({ transactionId: 'tx1' });
-  assert.equal(r.status, 403);
-  assert.equal(r.body.token, undefined);
-  assert.equal(saved, undefined);
-});
-test('login without a transaction uses existing consent', async () => {
-  daReply.body = { data: { results: [{ valid: true }] } };
+test('login without transactionId but with live consent succeeds', async () => {
   assert.equal((await login()).status, 200);
-  assert.equal(calls[0].path, '/api/v1/sdk/server/consent/verify/check');
-  assert.deepEqual(calls[0].body, { checks: [{ referenceId: 'test@example.com', purposeId: 'purpose-1' }] });
+  assert.deepEqual(paths(), [CHECK]);
 });
-test('login without live consent is rejected', async () => {
-  daReply.body = { data: { results: [{ valid: false }] } };
-  assert.equal((await login()).status, 403);
+test('login without any consent: 403', async () => {
+  checkReply = NO_CONSENT;
+  denied(await login(), 403);
+  checkReply = ok({ results: [] });
+  denied(await login(), 403);
 });
-test('wrong password never calls DA', async () => {
+test('login with the purpose unticked: 403', async () => {
+  checkReply = NO_CONSENT;
+  denied(await login({ transactionId: 'tx1' }), 403);
+  assert.deepEqual(paths(), [VERIFY, CHECK]);
+});
+test('login with already mapped or unknown transaction depends on live consent', async () => {
+  for (const reply of [MAPPED, NOT_FOUND]) {
+    verifyReply = reply;
+    checkReply = ok({ results: [{ valid: true }] });
+    assert.equal((await login({ transactionId: 'tx1' })).status, 200);
+    assert.equal(saved, undefined);
+    checkReply = NO_CONSENT;
+    denied(await login({ transactionId: 'tx1' }), 403);
+  }
+});
+test('responses without a data wrapper work', async () => {
+  verifyReply = { status: 200, body: { valid: true } };
+  checkReply = { status: 200, body: { results: [{ valid: true }] } };
+  assert.equal((await login({ transactionId: 'tx1' })).status, 200);
+});
+test('wrong password: 401, DA not called', async () => {
   assert.equal((await login({ password: 'bad', transactionId: 'tx1' })).status, 401);
   assert.equal(calls.length, 0);
 });
-test('DA failure or missing config gives 503 and no token', async () => {
-  daReply = { status: 500, body: { message: 'internal detail' } };
-  const r = await login({ transactionId: 'tx1' });
-  assert.equal(r.status, 503);
-  assert.doesNotMatch(JSON.stringify(r.body), /internal detail|token/);
-  delete process.env.DA_API_KEY;
-  assert.equal((await login({ transactionId: 'tx1' })).status, 503);
-  process.env.DA_API_KEY = 'test-key';
-  delete process.env.DA_LOGIN_PURPOSE_ID;
-  assert.equal((await login()).status, 503);
+test('timeout after 10 seconds: 503', async (t) => {
+  const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+  const limits = [];
+  t.mock.method(AbortSignal, 'timeout', (ms) => { limits.push(ms); return realTimeout(100); });
+  for (const hang of ['headers', 'body']) {
+    checkReply = { status: 200, hang };
+    denied(await login(), 503);
+    denied(await register({ transactionId: 'tx1' }), 503);
+    existing = new User({ name: 'Test', email: 'test@example.com', password: bcrypt.hashSync('pw', 4) });
+  }
+  assert.ok(limits.every((ms) => ms === 10000));
 });
-test('register requires a transaction', async () => {
-  for (const transactionId of [undefined, '', { $ne: null }]) {
-    assert.equal((await register({ transactionId })).status, 403);
+test('DA errors: 503, details logged but not returned', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  for (const status of [400, 401, 404, 500]) {
+    verifyReply = { status, body: { message: 'internal detail' } };
+    const r = await login({ transactionId: 'tx1' });
+    denied(r, 503);
+    assert.doesNotMatch(JSON.stringify(r.body), /internal detail/);
+    assert.equal(log.mock.calls.at(-1).arguments[0], `Consent check failed: Digital Anumati ${status}: internal detail`);
+  }
+});
+test('missing env variable: 503, DA not called', async () => {
+  for (const name of ['DA_API_KEY', 'DA_LOGIN_PURPOSE_ID']) {
+    const old = process.env[name];
+    delete process.env[name];
+    denied(await login({ transactionId: 'tx1' }), 503);
+    process.env[name] = old;
+  }
+  for (const name of ['DA_API_KEY', 'DA_REGISTER_PURPOSE_ID']) {
+    const old = process.env[name];
+    delete process.env[name];
+    denied(await register({ transactionId: 'tx1' }), 503);
+    process.env[name] = old;
   }
   assert.equal(calls.length, 0);
-  assert.equal(created, undefined);
 });
-test('register creates the user only with valid consent', async () => {
-  daReply.body = { data: { valid: false } };
-  assert.equal((await register({ transactionId: 'tx2' })).status, 403);
-  assert.equal(created, undefined);
-  daReply.body = { data: { valid: true } };
-  assert.equal((await register({ transactionId: 'tx2' })).status, 201);
-  assert.equal(created.transactionId, 'tx2');
+test('a malformed API key is never logged or returned', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  process.env.DA_API_KEY = 'secret\nkey';
+  const r = await login();
+  denied(r, 503);
+  assert.doesNotMatch(JSON.stringify(r.body) + log.mock.calls[0].arguments[0], /secret/);
 });

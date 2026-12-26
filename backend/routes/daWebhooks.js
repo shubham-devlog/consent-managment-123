@@ -22,17 +22,25 @@ function safeEqual(left, right) {
 
 function isAuthorized(req) {
   const secret = process.env.DA_WEBHOOK_SECRET;
-  if (!secret) return true;
+  if (!secret) {
+    console.error('Webhook rejected: DA_WEBHOOK_SECRET is not set');
+    return false;
+  }
+  // DA sends X-DA-Signature: <sha256 of the secret, in hex>.
+  const signature = crypto.createHash('sha256').update(secret).digest('hex');
+  if (safeEqual((req.get('X-DA-Signature') || '').trim().toLowerCase(), signature)) return true;
+  // Alternative: a custom header that carries the plain secret.
   const header = (process.env.DA_WEBHOOK_SECRET_HEADER || 'x-da-webhook-secret').toLowerCase();
   return safeEqual(req.get(header), secret);
 }
 
 async function fetchConsent(referenceId) {
   const baseUrl = process.env.DA_SERVER_API_BASE_URL;
-  if (!baseUrl) return null;
+  const token = process.env.DA_SERVER_API_TOKEN;
+  // DA rejects this lookup without the application secret key, so skip it.
+  if (!baseUrl || !token) return null;
 
-  const headers = { Accept: 'application/json' };
-  if (process.env.DA_SERVER_API_TOKEN) headers.Authorization = `Bearer ${process.env.DA_SERVER_API_TOKEN}`;
+  const headers = { Accept: 'application/json', Authorization: `Bearer ${token}` };
 
   const response = await fetch(
     `${baseUrl.replace(/\/$/, '')}/api/v1/server/consent/${encodeURIComponent(referenceId)}`,

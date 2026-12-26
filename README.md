@@ -135,18 +135,20 @@ The endpoint accepts `consent.created`, `consent.withdrawn`,
 `consent.expiry.reminder`, `consent.expired`, `consent.granted`, and
 `data.deleted`. Every DA `dispatchId` is stored once, making retries idempotent.
 
-Copy `backend/.env.example` to `backend/.env` and set `DA_WEBHOOK_SECRET` only
-if the same shared secret/header is configured in DA. Set
-`DA_SERVER_API_BASE_URL` (and, if required, `DA_SERVER_API_TOKEN`) to enable the
-required `consent.created` lookup at `GET /api/v1/server/consent/:referenceId`.
+Copy `backend/.env.example` to `backend/.env` and set `DA_WEBHOOK_SECRET` to the
+secret configured in DA. DA sends its SHA-256 hash in `X-DA-Signature`. If the
+secret is not set, the endpoint rejects every request with 401; login and
+register still work. Set `DA_SERVER_API_BASE_URL` and `DA_SERVER_API_TOKEN` (the
+`da_sk_...` application secret key) to enable the `consent.created` lookup at
+`GET /api/v1/server/consent/:referenceId`. Without the token it is skipped.
 The supplied public consent-config URL is not a server API URL, so it cannot be
 used for that lookup.
 
 ## Digital Anumati consent check
 
-Login and register verify consent on the server. Set `DA_API_KEY` and
-`DA_LOGIN_PURPOSE_ID` in the backend environment; `DA_BASE_URL` defaults to UAT.
-Without them, login and register return 503. Never put the key in React code.
+Login and register verify consent on the server. Set `DA_API_KEY`,
+`DA_LOGIN_PURPOSE_ID` and `DA_REGISTER_PURPOSE_ID` in the backend environment;
+`DA_SERVER_API_BASE_URL` defaults to UAT. If a needed value is missing, the route returns 503. Never put the key in React code.
 Run the tests with `npm test` in `backend`.
 
 ## Features

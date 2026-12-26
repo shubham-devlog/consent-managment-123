@@ -1,9 +1,9 @@
 const router = require('express').Router();
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const { verifyConsent, hasConsent } = require('../da-consent');
+const { purposeFromEnv, verifyConsent, hasConsent } = require('../da-consent');
 
-const CONSENT_REQUIRED = 'Please give consent to continue';
+const CONSENT_REQUIRED = 'Please tick the box and accept the consent notice to continue';
 
 // Runs a consent check. Returns true only if consent is valid; otherwise sends the response.
 async function requireConsent(res, check) {
@@ -11,7 +11,10 @@ async function requireConsent(res, check) {
     if (await check()) return true;
     res.status(403).json({ message: CONSENT_REQUIRED });
   } catch (err) {
-    console.error('Consent check failed:', err.message);
+    // Node includes the header value in some fetch errors, so never log the key.
+    const key = process.env.DA_API_KEY;
+    const reason = key ? err.message.replaceAll(key, '[hidden]') : err.message;
+    console.error(`Consent check failed: ${reason}`);
     res.status(503).json({ message: 'Unable to verify consent. Please try again.' });
   }
   return false;
@@ -26,10 +29,14 @@ const generateToken = (user) =>
 router.post('/register', async (req, res) => {
   try {
     const { name, email, password, transactionId } = req.body;
-    if (!name || !email || !password) return res.status(400).json({ message: 'Name, email and password are required' });
+    if (![name, email, password].every((v) => typeof v === 'string' && v.trim())) return res.status(400).json({ message: 'Name, email and password are required' });
     if (await User.findOne({ email })) return res.status(400).json({ message: 'Email already registered' });
     if (!isTransactionId(transactionId)) return res.status(403).json({ message: CONSENT_REQUIRED });
-    if (!(await requireConsent(res, async () => (await verifyConsent({ transactionId, email, name })).ok))) return;
+    const allowed = await requireConsent(res, async () => {
+      const purposeId = purposeFromEnv('DA_REGISTER_PURPOSE_ID');
+      return (await verifyConsent({ transactionId, email, name })).ok && hasConsent(email, purposeId);
+    });
+    if (!allowed) return;
     const user = await User.create({ name, email, password, transactionId });
     res.status(201).json({ token: generateToken(user), name: user.name, email: user.email, role: user.role });
   } catch (err) {
@@ -45,12 +52,17 @@ router.post('/login', async (req, res) => {
     if (!user || !(await user.matchPassword(password))) {
       return res.status(401).json({ message: 'Invalid email or password' });
     }
-    const isNewConsent = isTransactionId(transactionId);
-    const allowed = await requireConsent(res, async () => (isNewConsent
-      ? (await verifyConsent({ transactionId, email: user.email, name: user.name })).ok
-      : hasConsent(user.email, process.env.DA_LOGIN_PURPOSE_ID)));
+    let linked = false;
+    const allowed = await requireConsent(res, async () => {
+      const purposeId = purposeFromEnv('DA_LOGIN_PURPOSE_ID');
+      if (isTransactionId(transactionId)) {
+        linked = (await verifyConsent({ transactionId, email: user.email, name: user.name })).ok;
+      }
+      // Always decides the login: the purpose is optional in the notice and can be unticked.
+      return hasConsent(user.email, purposeId);
+    });
     if (!allowed) return;
-    if (isNewConsent && user.transactionId !== transactionId) {
+    if (linked && user.transactionId !== transactionId) {
       user.transactionId = transactionId;
       await user.save();
     }
