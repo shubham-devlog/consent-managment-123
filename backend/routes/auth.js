@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const { purposeFromEnv, verifyConsent, hasConsent } = require('../da-consent');
+const { logFailure, requireEnv, verifyConsent, hasConsent } = require('../da-consent');
 
 const CONSENT_REQUIRED = 'Please tick the box and accept the consent notice to continue';
 
@@ -11,10 +11,7 @@ async function requireConsent(res, check) {
     if (await check()) return true;
     res.status(403).json({ message: CONSENT_REQUIRED });
   } catch (err) {
-    // Node includes the header value in some fetch errors, so never log the key.
-    const key = process.env.DA_API_KEY;
-    const reason = key ? err.message.replaceAll(key, '[hidden]') : err.message;
-    console.error(`Consent check failed: ${reason}`);
+    logFailure(err);
     res.status(503).json({ message: 'Unable to verify consent. Please try again.' });
   }
   return false;
@@ -33,7 +30,8 @@ router.post('/register', async (req, res) => {
     if (await User.findOne({ email })) return res.status(400).json({ message: 'Email already registered' });
     if (!isTransactionId(transactionId)) return res.status(403).json({ message: CONSENT_REQUIRED });
     const allowed = await requireConsent(res, async () => {
-      const purposeId = purposeFromEnv('DA_REGISTER_PURPOSE_ID');
+      // Read first, so a missing setting fails before the transaction is linked.
+      const purposeId = requireEnv('DA_REGISTER_PURPOSE_ID');
       return (await verifyConsent({ transactionId, email, name })).ok && hasConsent(email, purposeId);
     });
     if (!allowed) return;
@@ -54,7 +52,7 @@ router.post('/login', async (req, res) => {
     }
     let linked = false;
     const allowed = await requireConsent(res, async () => {
-      const purposeId = purposeFromEnv('DA_LOGIN_PURPOSE_ID');
+      const purposeId = requireEnv('DA_LOGIN_PURPOSE_ID');
       if (isTransactionId(transactionId)) {
         linked = (await verifyConsent({ transactionId, email: user.email, name: user.name })).ok;
       }

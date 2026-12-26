@@ -20,6 +20,8 @@ app.use('/api/webhooks/digital-anumati', require('./routes/daWebhooks'));
 // Health check
 app.get('/', (req, res) => res.json({ status: 'AquaStore API running' }));
 
+require('./da-consent').logConfig();
+
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/aquastore';
 

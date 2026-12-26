@@ -165,10 +165,28 @@ test('DA errors: 503, details logged but not returned', async (t) => {
     const r = await login({ transactionId: 'tx1' });
     denied(r, 503);
     assert.doesNotMatch(JSON.stringify(r.body), /internal detail/);
-    assert.equal(log.mock.calls.at(-1).arguments[0], `Consent check failed: Digital Anumati ${status}: internal detail`);
+    assert.equal(log.mock.calls.at(-1).arguments[0], `Consent check failed: step=verify status=${status} message=internal detail`);
   }
 });
-test('missing env variable: 503, DA not called', async () => {
+test('failure in the live check is logged with its step and status', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  checkReply = { status: 401, body: { message: 'Invalid key test-key' } };
+  denied(await register({ transactionId: 'tx1' }), 503);
+  assert.equal(log.mock.calls[0].arguments[0], 'Consent check failed: step=check status=401 message=Invalid key [hidden]');
+});
+test('startup log shows names only', (t) => {
+  const log = t.mock.method(console, 'log', () => {});
+  delete process.env.DA_REGISTER_PURPOSE_ID;
+  require('../da-consent').logConfig();
+  assert.deepEqual(log.mock.calls.map((c) => c.arguments[0]), [
+    'Consent config: DA_API_KEY set',
+    'Consent config: DA_SERVER_API_BASE_URL set',
+    'Consent config: DA_LOGIN_PURPOSE_ID set',
+    'Consent config: DA_REGISTER_PURPOSE_ID MISSING',
+  ]);
+});
+test('missing env variable: 503, DA not called', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
   for (const name of ['DA_API_KEY', 'DA_LOGIN_PURPOSE_ID']) {
     const old = process.env[name];
     delete process.env[name];
@@ -182,6 +200,9 @@ test('missing env variable: 503, DA not called', async () => {
     process.env[name] = old;
   }
   assert.equal(calls.length, 0);
+  assert.deepEqual(log.mock.calls.map((c) => c.arguments[0]), [
+    'DA_API_KEY', 'DA_LOGIN_PURPOSE_ID', 'DA_API_KEY', 'DA_REGISTER_PURPOSE_ID',
+  ].map((name) => `Consent check failed: step=config status=none message=${name} is not set`));
 });
 test('a malformed API key is never logged or returned', async (t) => {
   const log = t.mock.method(console, 'error', () => {});
