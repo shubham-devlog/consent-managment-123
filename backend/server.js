@@ -50,7 +50,7 @@ async function start() {
   let uri = MONGO_URI;
   if (process.env.USE_IN_MEMORY_MONGO === 'true') {
     const { MongoMemoryServer } = require('mongodb-memory-server');
-    const mongod = await MongoMemoryServer.create();
+    const mongod = await MongoMemoryServer.create({ instance: { launchTimeout: 30000 } });
     uri = mongod.getUri();
     console.log('Started local in-memory MongoDB');
   }
