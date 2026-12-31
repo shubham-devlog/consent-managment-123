@@ -9,6 +9,11 @@ let da, app, base, User, calls, verifyReply, checkReply, saved, created, existin
 const VERIFY = '/api/v1/server/transaction/verify';
 const CHECK = '/api/v1/sdk/server/consent/verify/check';
 const ok = (data) => ({ status: 200, body: { data } });
+const LOGIN_ID = 'purpose-login';
+const REGISTER_ID = 'purpose-register';
+// Same shape as a real transaction/verify reply.
+const verified = (purposes, valid = true) => ok({ verified: true, valid, overallStatus: 'granted', expiresAt: null, purposes });
+const GRANTED = verified({ [LOGIN_ID]: 'granted', [REGISTER_ID]: 'granted' });
 const NO_CONSENT = ok({ results: [{ valid: false }] });
 const MAPPED = { status: 400, body: { success: false, message: 'Transaction already mapped' } };
 const NOT_FOUND = { status: 404, body: { success: false, message: 'Transaction not found', errors: [] } };
@@ -48,7 +53,7 @@ beforeEach(() => {
   process.env.DA_LOGIN_PURPOSE_ID = 'purpose-login';
   calls = []; saved = undefined; created = undefined;
   process.env.DA_REGISTER_PURPOSE_ID = 'purpose-register';
-  verifyReply = ok({ valid: true });
+  verifyReply = GRANTED;
   checkReply = ok({ results: [{ valid: true }] });
   existing = new User({ name: 'Test', email: 'test@example.com', password: bcrypt.hashSync('pw', 4) });
 });
@@ -80,7 +85,6 @@ test('register with valid consent creates the user and saves the transaction', a
   assert.equal(created.transactionId, 'tx1');
   assert.deepEqual(calls, [
     { path: VERIFY, key: 'test-key', body: { transactionId: 'tx1', referenceId: 'test@example.com', referenceIdFlag: 'email', referenceInfo: { email: 'test@example.com', name: 'Test' } } },
-    { path: CHECK, key: 'test-key', body: { checks: [{ referenceId: 'test@example.com', purposeId: 'purpose-register' }] } },
   ]);
 });
 test('register without a usable transactionId: 403', async () => {
@@ -88,15 +92,17 @@ test('register without a usable transactionId: 403', async () => {
   assert.equal(calls.length, 0);
 });
 test('register with an invalid, already mapped or unknown transaction: 403', async () => {
-  for (const reply of [ok({ valid: false }), MAPPED, NOT_FOUND]) {
+  for (const reply of [verified({ [REGISTER_ID]: 'granted' }, false), MAPPED, NOT_FOUND]) {
     verifyReply = reply;
     denied(await register({ transactionId: 'tx1' }), 403);
   }
   assert.deepEqual(paths(), [VERIFY, VERIFY, VERIFY]);
 });
 test('register with the purpose unticked: 403', async () => {
-  checkReply = NO_CONSENT;
-  denied(await register({ transactionId: 'tx1' }), 403);
+  for (const purposes of [{ [REGISTER_ID]: 'denied' }, { [LOGIN_ID]: 'granted' }, {}, undefined]) {
+    verifyReply = verified(purposes);
+    denied(await register({ transactionId: 'tx1' }), 403);
+  }
 });
 test('register with a taken email or bad fields: 400, DA not called', async () => {
   assert.equal((await post('/register', { name: 'T', email: 'test@example.com', password: 'pw', transactionId: 'tx1' })).status, 400);
@@ -108,13 +114,13 @@ test('login with new valid consent uses the database email', async () => {
   assert.equal(r.status, 200);
   assert.ok(r.body.token);
   assert.equal(saved, 'tx1');
-  assert.deepEqual(paths(), [VERIFY, CHECK]);
+  assert.deepEqual(paths(), [VERIFY]);
   assert.equal(calls[0].body.referenceId, 'test@example.com');
-  assert.deepEqual(calls[1].body, { checks: [{ referenceId: 'test@example.com', purposeId: 'purpose-login' }] });
 });
 test('login without transactionId but with live consent succeeds', async () => {
   assert.equal((await login()).status, 200);
   assert.deepEqual(paths(), [CHECK]);
+  assert.deepEqual(calls[0].body, { checks: [{ referenceId: 'test@example.com', purposeId: LOGIN_ID }] });
 });
 test('login without any consent: 403', async () => {
   checkReply = NO_CONSENT;
@@ -123,6 +129,7 @@ test('login without any consent: 403', async () => {
   denied(await login(), 403);
 });
 test('login with the purpose unticked: 403', async () => {
+  verifyReply = verified({ [LOGIN_ID]: 'denied', [REGISTER_ID]: 'granted' });
   checkReply = NO_CONSENT;
   denied(await login({ transactionId: 'tx1' }), 403);
   assert.deepEqual(paths(), [VERIFY, CHECK]);
@@ -138,9 +145,10 @@ test('login with already mapped or unknown transaction depends on live consent',
   }
 });
 test('responses without a data wrapper work', async () => {
-  verifyReply = { status: 200, body: { valid: true } };
+  verifyReply = { status: 200, body: { valid: true, purposes: { [LOGIN_ID]: 'granted' } } };
   checkReply = { status: 200, body: { results: [{ valid: true }] } };
   assert.equal((await login({ transactionId: 'tx1' })).status, 200);
+  assert.equal((await login()).status, 200);
 });
 test('wrong password: 401, DA not called', async () => {
   assert.equal((await login({ password: 'bad', transactionId: 'tx1' })).status, 401);
@@ -152,6 +160,7 @@ test('timeout after 10 seconds: 503', async (t) => {
   t.mock.method(AbortSignal, 'timeout', (ms) => { limits.push(ms); return realTimeout(100); });
   for (const hang of ['headers', 'body']) {
     checkReply = { status: 200, hang };
+    verifyReply = { status: 200, hang };
     denied(await login(), 503);
     denied(await register({ transactionId: 'tx1' }), 503);
     existing = new User({ name: 'Test', email: 'test@example.com', password: bcrypt.hashSync('pw', 4) });
@@ -171,7 +180,7 @@ test('DA errors: 503, details logged but not returned', async (t) => {
 test('failure in the live check is logged with its step and status', async (t) => {
   const log = t.mock.method(console, 'error', () => {});
   checkReply = { status: 401, body: { message: 'Invalid key test-key' } };
-  denied(await register({ transactionId: 'tx1' }), 503);
+  denied(await login(), 503);
   assert.equal(log.mock.calls[0].arguments[0], 'Consent check failed: step=check status=401 message=Invalid key [hidden]');
 });
 test('startup log shows names only', (t) => {

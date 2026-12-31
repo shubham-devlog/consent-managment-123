@@ -32,7 +32,7 @@ router.post('/register', async (req, res) => {
     const allowed = await requireConsent(res, async () => {
       // Read first, so a missing setting fails before the transaction is linked.
       const purposeId = requireEnv('DA_REGISTER_PURPOSE_ID');
-      return (await verifyConsent({ transactionId, email, name })).ok && hasConsent(email, purposeId);
+      return (await verifyConsent({ transactionId, email, name, purposeId })).granted;
     });
     if (!allowed) return;
     const user = await User.create({ name, email, password, transactionId });
@@ -54,9 +54,11 @@ router.post('/login', async (req, res) => {
     const allowed = await requireConsent(res, async () => {
       const purposeId = requireEnv('DA_LOGIN_PURPOSE_ID');
       if (isTransactionId(transactionId)) {
-        linked = (await verifyConsent({ transactionId, email: user.email, name: user.name })).ok;
+        const result = await verifyConsent({ transactionId, email: user.email, name: user.name, purposeId });
+        linked = result.ok;
+        if (result.granted) return true;
       }
-      // Always decides the login: the purpose is optional in the notice and can be unticked.
+      // No new grant for this purpose, so look for consent the user gave earlier.
       return hasConsent(user.email, purposeId);
     });
     if (!allowed) return;
