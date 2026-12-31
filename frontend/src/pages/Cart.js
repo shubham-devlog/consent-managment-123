@@ -1,22 +1,38 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useConsentTransaction } from '../hooks/useConsentTransaction';
 import Toast from '../components/Toast';
 import { apiUrl } from '../api';
 
 export default function Cart() {
+  const { user } = useAuth();
   const { cart, updateQty, removeFromCart, clearCart, total } = useCart();
   const [showModal, setShowModal] = useState(false);
-  const [form, setForm] = useState({ name: '', phone: '', address: '' });
+  const [form, setForm] = useState({ name: user?.name || '', email: user?.email || '', phone: '', address: '' });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [toast, setToast] = useState(null);
+  const modalRef = useRef(null);
   const navigate = useNavigate();
+  const { getTransactionId, markSubmitted } = useConsentTransaction(showModal ? 'checkout' : 'cart');
+
+  useEffect(() => {
+    if (user) {
+      setForm(prev => ({
+        ...prev,
+        name: prev.name || user.name || '',
+        email: prev.email || user.email || '',
+      }));
+    }
+  }, [user]);
 
   const validate = () => {
     const e = {};
     if (!form.name.trim()) e.name = 'Name is required';
+    if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = 'Enter a valid email address';
     if (!/^\d{10}$/.test(form.phone)) e.phone = 'Enter valid 10-digit phone';
     if (!form.address.trim()) e.address = 'Address is required';
     return e;
@@ -25,6 +41,8 @@ export default function Cart() {
   const handleOrder = async () => {
     const e = validate();
     if (Object.keys(e).length) { setErrors(e); return; }
+    setErrors({});
+    const transactionId = getTransactionId(modalRef.current || document);
     setLoading(true);
     try {
       const res = await fetch(apiUrl('/api/orders'), {
@@ -32,11 +50,12 @@ export default function Cart() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
+          transactionId,
           items: cart.map(i => ({ product: i._id, name: i.name, price: i.price, quantity: i.quantity })),
         }),
       });
       const data = await res.json();
-      if (res.ok) { clearCart(); setShowModal(false); setSuccess(true); }
+      if (res.ok) { markSubmitted(transactionId); clearCart(); setShowModal(false); setSuccess(true); }
       else setToast(data.message || 'Order failed');
     } catch {
       setToast('Network error. Please try again.');
@@ -127,7 +146,7 @@ export default function Cart() {
 
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
+          <div className="modal" ref={modalRef} onClick={e => e.stopPropagation()}>
             <h2>Delivery Details</h2>
 
             <div className="form-group">
@@ -138,6 +157,17 @@ export default function Cart() {
                 placeholder="Your name"
               />
               {errors.name && <div className="error">{errors.name}</div>}
+            </div>
+
+            <div className="form-group">
+              <label>Email</label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={e => setForm({ ...form, email: e.target.value })}
+                placeholder="you@email.com"
+              />
+              {errors.email && <div className="error">{errors.email}</div>}
             </div>
 
             <div className="form-group">

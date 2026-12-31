@@ -65,18 +65,32 @@ function request(path, body) {
 
 // Call once, when a new transactionId comes from the form.
 // Links the consent to the user. ok: the transaction is valid.
-// granted: it is valid and the user granted this purpose.
+// granted: it is valid and the user granted this purpose (or overall consent if no purposeId).
 // An unknown or already mapped transaction gives false for both.
-async function verifyConsent({ transactionId, email, name, purposeId }) {
+async function verifyConsent({
+  transactionId,
+  email,
+  name,
+  purposeId,
+  referenceId,
+  referenceIdFlag,
+  referenceInfo,
+}) {
+  const refId = referenceId || email;
+  const refFlag = referenceIdFlag || 'email';
+  const refInfo = referenceInfo || (refFlag === 'email' ? { email: refId, name } : { [refFlag]: refId, name });
   try {
     const r = await call('verify', '/api/v1/server/transaction/verify', {
       transactionId,
-      referenceId: email,
-      referenceIdFlag: 'email',
-      referenceInfo: { email, name },
+      referenceId: refId,
+      referenceIdFlag: refFlag,
+      referenceInfo: refInfo,
     });
     const ok = r.valid === true;
-    return { ok, granted: ok && r.purposes?.[purposeId] === 'granted' };
+    const hasGrantedPurpose = purposeId
+      ? r.purposes?.[purposeId] === 'granted'
+      : r.overallStatus === 'granted' || Object.values(r.purposes || {}).includes('granted');
+    return { ok, granted: ok && hasGrantedPurpose, data: r };
   } catch (err) {
     if (err.unusableTransaction) return { ok: false, granted: false };
     throw err;
