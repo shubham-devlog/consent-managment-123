@@ -18,6 +18,7 @@ export default function Navbar() {
           <NavLink to="/">Home</NavLink>
           <NavLink to="/products">Products</NavLink>
           <NavLink to="/contact">Contact</NavLink>
+          <NavLink to="/privacy-center">Privacy Center</NavLink>
           {user ? (
             <>
               <NavLink to="/profile" className="account-link" aria-label="Open your profile">

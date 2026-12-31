@@ -9,6 +9,7 @@ import Cart from './pages/Cart';
 import Login from './pages/Login';
 import Contact from './pages/Contact';
 import Profile from './pages/Profile';
+import PrivacyCenter from './pages/PrivacyCenter';
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/privacy-center/*" element={<PrivacyCenter />} />
           </Routes>
         </BrowserRouter>
       </CartProvider>

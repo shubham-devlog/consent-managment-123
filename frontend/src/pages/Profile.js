@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import PrivacyCenterWidget from '../components/PrivacyCenterWidget';
 
 const menuItems = [
   { id: 'profile', icon: '👤', label: 'Profile Details' },
@@ -63,6 +64,18 @@ export default function Profile() {
         </>}
 
         {activeItem === 'orders' && <AccountPlaceholder title="My Orders" text="Your completed and active orders will appear here." />}
+        {activeItem === 'consent' && (
+          <div>
+            <div className="profile-heading">
+              <div>
+                <p className="eyebrow">DPDP PRIVACY CENTER</p>
+                <h1>Consent Preferences</h1>
+                <p>Review your granted consents, audit history, and privacy rights for {user.email}.</p>
+              </div>
+            </div>
+            <PrivacyCenterWidget key={user.email} referenceId={user.email} />
+          </div>
+        )}
         {activeItem === 'address' && <AccountPlaceholder title="Addresses" text="Saved delivery addresses will appear here." />}
       </section>
     </main>

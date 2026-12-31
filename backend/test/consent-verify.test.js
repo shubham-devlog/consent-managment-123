@@ -21,7 +21,12 @@ before(async () => {
     let raw = '';
     req.on('data', (chunk) => { raw += chunk; });
     req.on('end', () => {
-      calls.push({ path: req.url, key: req.headers['x-api-key'], body: JSON.parse(raw) });
+      calls.push({
+        method: req.method,
+        path: req.url,
+        key: req.headers['x-api-key'],
+        body: raw ? JSON.parse(raw) : undefined,
+      });
       res.writeHead(verifyReply.status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(verifyReply.body));
     });
@@ -32,7 +37,8 @@ before(async () => {
   const api = express()
     .use(express.json())
     .use('/api/consent', require('../routes/consent'))
-    .use('/api/orders', require('../routes/orders'));
+    .use('/api/orders', require('../routes/orders'))
+    .use('/api/privacy-center', require('../routes/privacyCenter'));
   app = await listen(api);
   base = url(app);
 });
@@ -67,6 +73,7 @@ test('POST /api/consent/verify forwards exact DA verify payload and returns 200'
   assert.equal(r.body.verified, true);
   assert.equal(r.body.granted, true);
   assert.deepEqual(calls, [{
+    method: 'POST',
     path: VERIFY,
     key: 'test-key',
     body: {
@@ -164,4 +171,24 @@ test('POST /api/orders enforces DA_ORDER_PURPOSE_ID when configured', async () =
   });
   assert.equal(denied.status, 403);
   assert.equal(createdOrder, undefined);
+});
+
+test('GET /api/privacy-center/proxy forwards allowed DA path with X-API-Key and query string', async () => {
+  verifyReply = ok({ consents: [{ id: 'c1', status: 'granted' }] });
+  const res = await fetch(`${base}/api/privacy-center/proxy/api/v1/sdk/server/consent/management/consents?referenceId=dhirajbarku123@gmail.com&page=1`);
+  const body = await res.json();
+  assert.equal(res.status, 200);
+  assert.deepEqual(body, { data: { consents: [{ id: 'c1', status: 'granted' }] } });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].key, 'test-key');
+  assert.equal(calls[0].path, '/api/v1/sdk/server/consent/management/consents?referenceId=dhirajbarku123@gmail.com&page=1');
+});
+
+test('ALL /api/privacy-center/proxy rejects forbidden paths and traversal with 403', async () => {
+  const r1 = await fetch(`${base}/api/privacy-center/proxy/api/v1/admin/secret`);
+  assert.equal(r1.status, 403);
+  const r2 = await fetch(`${base}/api/privacy-center/proxy/api/v1/sdk/server/..%2Fadmin`);
+  assert.equal(r2.status, 403);
+  assert.equal(calls.length, 0);
 });
